@@ -19,7 +19,20 @@ python -m app.setup_db        # creates the tables and the first administrator
 uvicorn app.main:app --reload
 ```
 
-Then open http://127.0.0.1:8000/docs
+Then open http://127.0.0.1:8000/docs.
+
+## Run the frontend
+
+Start the backend first, then use a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173. Frontend API requests use `/api`; the Vite development
+server forwards them to the backend at http://127.0.0.1:8000.
 
 Run `python -m app.setup_db` again after pulling new code. It updates your tables and keeps your data.
 
