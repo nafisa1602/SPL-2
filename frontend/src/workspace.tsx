@@ -4,6 +4,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import type { CurrentUser } from './auth'
 import { ProjectBrand } from './components/ProjectBrand'
 import { BasicRecordsPage } from './basic-records'
+import { AuditTrail } from './audit-trail'
 import { UserManagement } from './user-management'
 
 type WorkspaceProps = {
@@ -159,7 +160,9 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
               element={page === 'Overview'
                 ? <Overview user={user} menu={menu} />
                 : page === 'Users' && user.role === 'administrator'
-                  ? <UserManagement />
+                  ? <UserManagement currentUserId={user.id} />
+                  : page === 'Audit trail'
+                    ? <AuditTrail />
                   : ['Clients', 'Suppliers', 'Units', 'Materials', 'Styles & BOM', 'Production lines'].includes(page)
                     ? <BasicRecordsPage page={pagePath(page).slice(1)} />
                   : <PlaceholderPage page={page} />}

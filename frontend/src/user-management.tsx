@@ -1,5 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { createStaffAccount } from './auth'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { apiRequest, createStaffAccount } from './auth'
+
+type StaffUser = { id: number; name: string; email: string; role: string; is_active: boolean }
 
 const roles = [
   ['administrator', 'Administrator'],
@@ -11,7 +13,7 @@ const roles = [
   ['accountant', 'Accountant'],
 ]
 
-export function UserManagement() {
+export function UserManagement({ currentUserId }: { currentUserId: number }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -19,6 +21,20 @@ export function UserManagement() {
   const [role, setRole] = useState('merchandiser')
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
+  const [users, setUsers] = useState<StaffUser[]>([])
+  const [loadingUsers, setLoadingUsers] = useState(true)
+
+  const refreshUsers = useCallback(async () => {
+    try {
+      setUsers(await apiRequest<StaffUser[]>('/users'))
+    } catch (error) {
+      setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Could not load staff accounts.' })
+    } finally {
+      setLoadingUsers(false)
+    }
+  }, [])
+
+  useEffect(() => { void refreshUsers() }, [refreshUsers])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -32,8 +48,23 @@ export function UserManagement() {
       setPhone('')
       setPassword('')
       setRole('merchandiser')
+      await refreshUsers()
     } catch (error) {
       setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Could not create the account.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function updateUser(user: StaffUser, changes: Partial<Pick<StaffUser, 'role' | 'is_active'>>) {
+    setSaving(true)
+    setFeedback(null)
+    try {
+      await apiRequest<StaffUser>(`/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(changes) })
+      await refreshUsers()
+      setFeedback({ kind: 'success', text: `Updated ${user.name}.` })
+    } catch (error) {
+      setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Could not update the account.' })
     } finally {
       setSaving(false)
     }
@@ -118,6 +149,13 @@ export function UserManagement() {
       <p className="user-admin-note">
         The account is recorded in the audit trail. Client accounts are created through the client registration flow, which is planned separately.
       </p>
+
+      <div className="staff-list-heading"><div><span className="eyebrow">Access register</span><h3 className="font-serif">Staff accounts</h3></div><span className="ink-stamp ink-stamp--amber">{users.length} accounts</span></div>
+      <div className="records-table-wrap"><table className="records-table staff-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {users.map((user) => <tr key={user.id}><td>{user.name}{user.id === currentUserId && <span className="staff-you">You</span>}</td><td>{user.email}</td><td><select aria-label={`Role for ${user.name}`} className="staff-role-select" disabled={saving || user.id === currentUserId} onChange={(event) => void updateUser(user, { role: event.target.value })} value={user.role}>{roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td><span className={`staff-status${user.is_active ? ' is-active' : ''}`}>{user.is_active ? 'Active' : 'Inactive'}</span></td><td><button className="records-edit" disabled={saving || user.id === currentUserId} onClick={() => void updateUser(user, { is_active: !user.is_active })} type="button">{user.is_active ? 'Deactivate' : 'Reactivate'}</button></td></tr>)}
+        {!loadingUsers && users.length === 0 && <tr><td className="records-empty" colSpan={5}>No staff accounts found.</td></tr>}
+        {loadingUsers && <tr><td className="records-empty" colSpan={5}>Loading staff accounts…</td></tr>}
+      </tbody></table></div>
     </section>
   )
 }
