@@ -1,7 +1,7 @@
 """The administrator manages users here."""
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -76,14 +76,41 @@ def update_user(
 
 @router.get("/audit-logs")
 def list_audit_logs(
+    q: str | None = Query(default=None, max_length=160),
+    action: str | None = Query(default=None, max_length=10),
+    table_name: str | None = Query(default=None, max_length=50),
+    user_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(allow("administrator", "management")),
 ):
-    """The latest 100 changes. There is no API to edit or delete them."""
-    rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(100))
+    """Search the newest audit rows. Audit rows cannot be edited or deleted."""
+    stmt = select(AuditLog, User.name).outerjoin(User, AuditLog.user_id == User.id)
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                AuditLog.action.ilike(pattern),
+                AuditLog.table_name.ilike(pattern),
+                User.name.ilike(pattern),
+                User.email.ilike(pattern),
+                cast(AuditLog.record_id, String).ilike(pattern),
+                cast(AuditLog.old_value, String).ilike(pattern),
+                cast(AuditLog.new_value, String).ilike(pattern),
+            )
+        )
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    if table_name and table_name.strip():
+        stmt = stmt.where(AuditLog.table_name.ilike(f"%{table_name.strip()}%"))
+    if user_id is not None:
+        stmt = stmt.where(AuditLog.user_id == user_id)
+    rows = db.execute(stmt.order_by(AuditLog.id.desc()).offset(offset).limit(limit)).all()
     return [
         {
             "user_id": row.user_id,
+            "user_name": user_name,
             "action": row.action,
             "table": row.table_name,
             "record_id": row.record_id,
@@ -91,5 +118,5 @@ def list_audit_logs(
             "new": row.new_value,
             "time": row.created_at,
         }
-        for row in rows
+        for row, user_name in rows
     ]
