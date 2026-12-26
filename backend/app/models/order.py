@@ -56,6 +56,8 @@ class Material(Base):
     unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"))
     hs_code: Mapped[str | None] = mapped_column(String(12))
 
+    unit: Mapped[Unit] = relationship()
+
 
 class Style(Base):
     __tablename__ = "styles"
@@ -66,7 +68,7 @@ class Style(Base):
     smv: Mapped[Quantity | None]  # Standard Minute Value: minutes to sew one piece
     hs_code: Mapped[str | None] = mapped_column(String(12))
 
-    bom_items: Mapped[list["BomItem"]] = relationship()
+    bom_items: Mapped[list["BomItem"]] = relationship(cascade="all, delete-orphan")
 
 
 class BomItem(Base):

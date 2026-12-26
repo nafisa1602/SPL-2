@@ -1,42 +1,59 @@
-import { StrictMode, useEffect, useState, type FormEvent } from 'react'
+import { StrictMode, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom'
+import { ApiError, clearStoredToken, getCurrentUser, getStoredToken, signIn, type CurrentUser } from './auth'
+import { ProjectBrand } from './components/ProjectBrand'
 import { Workspace } from './workspace'
-import { clearStoredToken, getCurrentUser, getStoredToken, signIn, type CurrentUser } from './auth'
 import './styles.css'
+import './styles/meridian-theme.css'
+import './styles/meridian-pages.css'
+import './styles/meridian-motion.css'
 
 function App() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
+  const [sessionUnavailable, setSessionUnavailable] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    let active = true
+  const checkSession = useCallback(async () => {
     const token = getStoredToken()
     if (!token) {
+      setUser(null)
+      setSessionUnavailable(false)
       setCheckingSession(false)
-      return () => {
-        active = false
-      }
+      return
     }
 
-    getCurrentUser(token)
-      .then((currentUser) => {
-        if (active) setUser(currentUser)
-      })
-      .catch(() => {
+    setCheckingSession(true)
+    setSessionUnavailable(false)
+    try {
+      setUser(await getCurrentUser(token))
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
         clearStoredToken()
-      })
-      .finally(() => {
-        if (active) setCheckingSession(false)
-      })
-
-    return () => {
-      active = false
+        setUser(null)
+      } else {
+        setSessionUnavailable(true)
+      }
+    } finally {
+      setCheckingSession(false)
     }
   }, [])
+
+  useEffect(() => {
+    void checkSession()
+  }, [checkSession])
+
+  useEffect(() => {
+    if (checkingSession || sessionUnavailable) return
+    if (user && location.pathname === '/login') navigate('/', { replace: true })
+    if (!user && location.pathname !== '/login') navigate('/login', { replace: true })
+  }, [checkingSession, location.pathname, navigate, sessionUnavailable, user])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -61,90 +78,119 @@ function App() {
 
   if (checkingSession) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 px-6 text-sm text-slate-600">
-        Checking your session…
-      </main>
+      <div className="app-shell">
+        <PublicHeader />
+        <main className="auth-page">
+          <section className="auth-card session-card">
+            <ProjectBrand />
+            <p className="auth-intro">Checking your session…</p>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  if (sessionUnavailable) {
+    return (
+      <div className="app-shell">
+        <PublicHeader />
+        <main className="auth-page">
+          <section className="auth-card">
+            <span className="ink-stamp ink-stamp--amber">Connection pending</span>
+            <h1 className="font-serif auth-title session-title">Can’t verify your session</h1>
+            <p className="auth-intro">
+              The backend did not confirm your saved login. Your session is still saved; check that the backend is running and try again.
+            </p>
+            <button className="btn-primary auth-submit" onClick={() => void checkSession()} type="button">
+              Try again
+            </button>
+          </section>
+        </main>
+      </div>
     )
   }
 
   if (user) return <Workspace user={user} onLogout={handleSignOut} />
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 px-6 py-12 text-slate-900">
-      <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
-        <Brand />
-        <div className="mt-10">
-          <h1 className="text-3xl font-semibold tracking-tight">Sign in to your account</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Use the work email and password provided by your administrator.
+    <div className="app-shell">
+      <PublicHeader />
+      <main className="auth-page">
+        <section className="auth-card">
+          <span className="ink-stamp ink-stamp--teal">Team access</span>
+          <h1 className="font-serif auth-title">Sign in to Cost Runner</h1>
+          <p className="auth-intro">Use the work email and password provided by your administrator.</p>
+
+          <form className="auth-form" onSubmit={handleSubmit}>
+            <div className={`auth-field${message ? ' has-error' : ''}`}>
+              <label htmlFor="email">Email address</label>
+              <input
+                autoComplete="username"
+                className="auth-input"
+                id="email"
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@company.com"
+                required
+                type="email"
+                value={email}
+              />
+            </div>
+            <div className={`auth-field${message ? ' has-error' : ''}`}>
+              <label htmlFor="password">Password</label>
+              <input
+                autoComplete="current-password"
+                className="auth-input"
+                id="password"
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+                required
+                type="password"
+                value={password}
+              />
+            </div>
+
+            {message && <p aria-live="polite" className="auth-error" role="alert">{message}</p>}
+
+            <button className="btn-primary auth-submit" disabled={submitting} type="submit">
+              {submitting ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+          <p className="auth-demo-note">
+            New staff accounts are created by an administrator from the Users section.
           </p>
-        </div>
-
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="email">
-              Email address
-            </label>
-            <input
-              autoComplete="username"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100"
-              id="email"
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@company.com"
-              required
-              type="email"
-              value={email}
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="password">
-              Password
-            </label>
-            <input
-              autoComplete="current-password"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100"
-              id="password"
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              required
-              type="password"
-              value={password}
-            />
-          </div>
-
-          {message && (
-            <p aria-live="polite" className="rounded-lg bg-red-50 px-3.5 py-3 text-sm text-red-700" role="alert">
-              {message}
-            </p>
-          )}
-
-          <button
-            className="w-full rounded-lg bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={submitting}
-            type="submit"
-          >
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-        <p className="mt-6 text-xs leading-5 text-slate-500">
-          If you need access, contact your system administrator.
-        </p>
-      </section>
-    </main>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
   )
 }
 
-function Brand() {
+function PublicHeader() {
   return (
-    <div>
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">Cost Runner</p>
-      <p className="mt-1 text-sm text-slate-500">Garment costing and order tracking</p>
-    </div>
+    <header className="topbar">
+      <div className="topbar-inner public-topbar-inner">
+        <ProjectBrand />
+        <span className="ink-stamp ink-stamp--teal">Cost office</span>
+      </div>
+    </header>
+  )
+}
+
+function SiteFooter() {
+  return (
+    <footer className="home-footer workspace-footer">
+      <div className="home-wrap workspace-footer-inner">
+        <span>Cost Runner · SPL-2</span>
+        <span>Order costing, on paper and in practice.</span>
+      </div>
+    </footer>
   )
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 )
