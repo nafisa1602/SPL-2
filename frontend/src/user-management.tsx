@@ -27,14 +27,19 @@ export function UserManagement({ currentUserId }: { currentUserId: number }) {
   const refreshUsers = useCallback(async () => {
     try {
       setUsers(await apiRequest<StaffUser[]>('/users'))
+      return null
     } catch (error) {
-      setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Could not load staff accounts.' })
+      return error instanceof Error ? error.message : 'Could not load staff accounts.'
     } finally {
       setLoadingUsers(false)
     }
   }, [])
 
-  useEffect(() => { void refreshUsers() }, [refreshUsers])
+  useEffect(() => {
+    void refreshUsers().then((error) => {
+      if (error) setFeedback({ kind: 'error', text: error })
+    })
+  }, [refreshUsers])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -42,13 +47,15 @@ export function UserManagement({ currentUserId }: { currentUserId: number }) {
     setSaving(true)
     try {
       const account = await createStaffAccount({ name: name.trim(), email: email.trim(), phone: phone.trim(), password, role })
-      setFeedback({ kind: 'success', text: `Account created for ${account.name} (${account.email}).` })
       setName('')
       setEmail('')
       setPhone('')
       setPassword('')
       setRole('merchandiser')
-      await refreshUsers()
+      const refreshError = await refreshUsers()
+      setFeedback(refreshError
+        ? { kind: 'error', text: `Account created for ${account.name}, but the list could not be refreshed: ${refreshError}` }
+        : { kind: 'success', text: `Account created for ${account.name} (${account.email}).` })
     } catch (error) {
       setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Could not create the account.' })
     } finally {
@@ -61,8 +68,10 @@ export function UserManagement({ currentUserId }: { currentUserId: number }) {
     setFeedback(null)
     try {
       await apiRequest<StaffUser>(`/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(changes) })
-      await refreshUsers()
-      setFeedback({ kind: 'success', text: `Updated ${user.name}.` })
+      const refreshError = await refreshUsers()
+      setFeedback(refreshError
+        ? { kind: 'error', text: `${user.name} was updated, but the list could not be refreshed: ${refreshError}` }
+        : { kind: 'success', text: `Updated ${user.name}.` })
     } catch (error) {
       setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Could not update the account.' })
     } finally {
