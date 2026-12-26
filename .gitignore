@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets: never commit passwords
+.env
+
+# Local database file
+*.db
+
+# Factory documents and recordings: confidential, never commit
+factory-data/
+*.jpg
+*.jpeg
+*.m4a
+
+# Frontend (added later)
+node_modules/
+dist/
