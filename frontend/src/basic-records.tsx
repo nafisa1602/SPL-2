@@ -6,7 +6,7 @@ type Field = { name: string; label: string; kind?: 'text' | 'email' | 'number' |
 type ResourceConfig = { title: string; endpoint: string; fields: Field[]; columns: { key: string; label: string }[]; lookup?: string }
 type Unit = { id: number; name: string }
 type Material = { id: number; name: string; unit_name: string }
-type BomItem = { material_id: number; consumption: string; consumption_basis: 'per_piece' | 'per_dozen' }
+type BomItem = { material_id: number; consumption: string; consumption_basis: 'per_piece' | 'per_dozen'; shrinkage_percent: string }
 type Style = { id: number; style_no: string; description: string; smv: number | null; hs_code: string | null; bom_items: (BomItem & { material_name: string; unit_name: string })[] }
 
 const configs: Record<string, ResourceConfig> = {
@@ -121,7 +121,7 @@ function StylesAndBom() {
   const [description, setDescription] = useState('')
   const [smv, setSmv] = useState('')
   const [hsCode, setHsCode] = useState('')
-  const [bom, setBom] = useState<BomItem[]>([{ material_id: 0, consumption: '', consumption_basis: 'per_piece' }])
+  const [bom, setBom] = useState<BomItem[]>([{ material_id: 0, consumption: '', consumption_basis: 'per_piece', shrinkage_percent: '0' }])
   const [editing, setEditing] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -136,18 +136,18 @@ function StylesAndBom() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load styles.') }
   }, [])
   useEffect(() => { void refresh() }, [refresh])
-  const clear = () => { setStyleNo(''); setDescription(''); setSmv(''); setHsCode(''); setBom([{ material_id: 0, consumption: '', consumption_basis: 'per_piece' }]); setEditing(null) }
+  const clear = () => { setStyleNo(''); setDescription(''); setSmv(''); setHsCode(''); setBom([{ material_id: 0, consumption: '', consumption_basis: 'per_piece', shrinkage_percent: '0' }]); setEditing(null) }
   const beginEdit = (style: Style) => {
     setEditing(style.id); setStyleNo(style.style_no); setDescription(style.description)
     setSmv(style.smv == null ? '' : String(style.smv)); setHsCode(style.hs_code ?? '')
-    setBom(style.bom_items.map(({ material_id, consumption, consumption_basis }) => ({ material_id, consumption: String(consumption), consumption_basis })))
+    setBom(style.bom_items.map(({ material_id, consumption, consumption_basis, shrinkage_percent }) => ({ material_id, consumption: String(consumption), consumption_basis, shrinkage_percent: String(shrinkage_percent ?? 0) })))
   }
   const changeBom = (index: number, patch: Partial<BomItem>) => setBom((current) => current.map((item, row) => row === index ? { ...item, ...patch } : item))
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError('')
     try {
       const payload = { style_no: styleNo, description, smv: smv ? Number(smv) : null, hs_code: hsCode || null,
-        bom_items: bom.map((item) => ({ ...item, material_id: Number(item.material_id), consumption: Number(item.consumption) })) }
+        bom_items: bom.map((item) => ({ ...item, material_id: Number(item.material_id), consumption: Number(item.consumption), shrinkage_percent: Number(item.shrinkage_percent) })) }
       await apiRequest(`/records/styles${editing ? `/${editing}` : ''}`, { method: editing ? 'PATCH' : 'POST', body: JSON.stringify(payload) })
       clear(); await refresh()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save style.') }
@@ -160,18 +160,19 @@ function StylesAndBom() {
       <label className="records-field style-description"><span>Description</span><input className="auth-input" required value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       <label className="records-field"><span>SMV (minutes per piece)</span><input className="auth-input" min="0.001" step="0.001" type="number" value={smv} onChange={(event) => setSmv(event.target.value)} /></label>
       <label className="records-field"><span>HS code</span><input className="auth-input" value={hsCode} onChange={(event) => setHsCode(event.target.value)} /></label>
-      <div className="bom-editor"><div className="bom-editor-heading"><h3 className="font-serif">Bill of materials</h3><button className="records-edit" onClick={() => setBom([...bom, { material_id: 0, consumption: '', consumption_basis: 'per_piece' }])} type="button">+ Add material</button></div>
+      <div className="bom-editor"><div className="bom-editor-heading"><h3 className="font-serif">Bill of materials</h3><button className="records-edit" onClick={() => setBom([...bom, { material_id: 0, consumption: '', consumption_basis: 'per_piece', shrinkage_percent: '0' }])} type="button">+ Add material</button></div>
         {bom.map((item, index) => <div className="bom-row" key={index}>
           <label className="records-field"><span>Material</span><select className="auth-input" required value={item.material_id || ''} onChange={(event) => changeBom(index, { material_id: Number(event.target.value) })}><option value="">Choose material</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name} · {material.unit_name}</option>)}</select></label>
           <label className="records-field"><span>Consumption</span><input className="auth-input" min="0.001" step="0.001" required type="number" value={item.consumption} onChange={(event) => changeBom(index, { consumption: event.target.value })} /></label>
           <label className="records-field"><span>Basis</span><select className="auth-input" value={item.consumption_basis} onChange={(event) => changeBom(index, { consumption_basis: event.target.value as BomItem['consumption_basis'] })}><option value="per_piece">Per piece</option><option value="per_dozen">Per dozen</option></select></label>
+          <label className="records-field"><span>Shrinkage (%)</span><input className="auth-input" max="99.999" min="0" required step="0.001" type="number" value={item.shrinkage_percent} onChange={(event) => changeBom(index, { shrinkage_percent: event.target.value })} /></label>
           {bom.length > 1 && <button aria-label="Remove BOM row" className="records-remove" onClick={() => setBom(bom.filter((_, row) => row !== index))} type="button">Remove</button>}
         </div>)}
       </div>
       <div className="records-actions"><button className="btn-primary" disabled={busy || materials.length === 0} type="submit">{busy ? 'Saving…' : editing ? 'Save style' : 'Add style'}</button>{editing && <button className="btn-secondary" onClick={clear} type="button">Cancel edit</button>}</div>
     </form>
     {error && <p className="records-error" role="alert">{error}</p>}
-    <div className="style-card-list">{styles.map((style) => <article className="style-card" key={style.id}><div className="style-card-title"><div><span className="font-mono">STYLE / {style.style_no}</span><h3 className="font-serif">{style.description}</h3></div><button className="records-edit" onClick={() => beginEdit(style)} type="button">Edit</button></div><div className="style-card-meta"><span>SMV <strong>{style.smv ?? '—'}</strong></span><span>HS code <strong>{style.hs_code || '—'}</strong></span></div><ul className="bom-list">{style.bom_items.map((item) => <li key={item.material_id}><span>{item.material_name} ({item.unit_name})</span><strong>{item.consumption} / {item.consumption_basis === 'per_piece' ? 'piece' : 'dozen'}</strong></li>)}</ul></article>)}{styles.length === 0 && <p className="records-empty">No styles saved yet.</p>}</div>
+    <div className="style-card-list">{styles.map((style) => <article className="style-card" key={style.id}><div className="style-card-title"><div><span className="font-mono">STYLE / {style.style_no}</span><h3 className="font-serif">{style.description}</h3></div><button className="records-edit" onClick={() => beginEdit(style)} type="button">Edit</button></div><div className="style-card-meta"><span>SMV <strong>{style.smv ?? '—'}</strong></span><span>HS code <strong>{style.hs_code || '—'}</strong></span></div><ul className="bom-list">{style.bom_items.map((item) => <li key={item.material_id}><span>{item.material_name} ({item.unit_name})</span><strong>{item.consumption} / {item.consumption_basis === 'per_piece' ? 'piece' : 'dozen'} · {item.shrinkage_percent}% shrinkage</strong></li>)}</ul></article>)}{styles.length === 0 && <p className="records-empty">No styles saved yet.</p>}</div>
   </section>
 }
 

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401  (register every table with SQLAlchemy)
 from app.database import Base, SessionLocal, engine
-from app.models.cost import CostType, OrderCostEntry
+from app.models.cost import CostType
 from app.models.costing import CostingLine, OrderCosting
 from app.models.export import Payment, Shipment, ShipmentItem
 from app.models.production import LabourRate, ProductionEntry, ProductionLine
@@ -37,11 +37,14 @@ from app.models.order import (
 )
 from app.models.user import Role, User
 from app.services.costing import planned_result
+from app.services.ledger import save_cost
 
-CLIENT_NAME = "Demo Buyer 01"
-SUPPLIER_NAME = "Demo Supplier 01"
-STYLE_NUMBER = "DEMO-TEE-01"
-ORDER_NUMBER = "DEMO-ORDER-01"
+CLIENT_NAME = "Sample Buyer - Blue Harbor Retail"
+SUPPLIER_NAME = "Sample Supplier - Riverloom Textiles"
+STYLE_NUMBER = "BH-TEE-2701"
+ORDER_NUMBER = "BH-2027-001"
+FABRIC_NAME = "Sample Cotton Single Jersey"
+THREAD_NAME = "Sample Polyester Sewing Thread"
 
 
 def _unit(db: Session, name: str) -> Unit:
@@ -68,7 +71,13 @@ def _material(db: Session, name: str, category: str, unit: Unit) -> Material:
     return material
 
 
-def _bom_item(db: Session, style: Style, material: Material, consumption: Decimal) -> None:
+def _bom_item(
+    db: Session,
+    style: Style,
+    material: Material,
+    consumption: Decimal,
+    shrinkage_percent: Decimal = Decimal("0.000"),
+) -> None:
     item = db.scalar(
         select(BomItem).where(
             BomItem.style_id == style.id,
@@ -82,8 +91,13 @@ def _bom_item(db: Session, style: Style, material: Material, consumption: Decima
                 material_id=material.id,
                 consumption=consumption,
                 consumption_basis="per_piece",
+                shrinkage_percent=shrinkage_percent,
             )
         )
+    else:
+        item.consumption = consumption
+        item.consumption_basis = "per_piece"
+        item.shrinkage_percent = shrinkage_percent
 
 
 def seed_base_records(db: Session) -> None:
@@ -94,8 +108,8 @@ def seed_base_records(db: Session) -> None:
             Client(
                 company_name=CLIENT_NAME,
                 country="Bangladesh",
-                contact_person="Riley Demo",
-                email="buyer01@example.invalid",
+                contact_person="Mara Sample",
+                email="merchandising@blue-harbor.example",
             )
         )
 
@@ -107,20 +121,25 @@ def seed_base_records(db: Session) -> None:
     kilogram = _unit(db, "kg")
     _unit(db, "piece")
 
-    fabric = _material(db, "Demo Cotton Jersey", "fabric", yard)
-    thread = _material(db, "Demo Sewing Thread", "trim", kilogram)
+    fabric = _material(db, FABRIC_NAME, "fabric", yard)
+    thread = _material(db, THREAD_NAME, "trim", kilogram)
 
     style = db.scalar(select(Style).where(Style.style_no == STYLE_NUMBER))
     if style is None:
         style = Style(
             style_no=STYLE_NUMBER,
-            description="Demo short-sleeve crew-neck T-shirt",
+            description="180 GSM short-sleeve crew-neck cotton T-shirt",
             smv=Decimal("12.5"),
+            hs_code="610910",
         )
         db.add(style)
         db.flush()
+    else:
+        style.description = "180 GSM short-sleeve crew-neck cotton T-shirt"
+        style.smv = Decimal("12.5")
+        style.hs_code = "610910"
 
-    _bom_item(db, style, fabric, Decimal("1.65"))
+    _bom_item(db, style, fabric, Decimal("1.65"), Decimal("5.000"))
     _bom_item(db, style, thread, Decimal("0.03"))
 
 
@@ -170,7 +189,7 @@ def _seed_costing(db: Session, order: Order, admin: User, pieces: int, fabric: M
     if costing is not None:
         return
 
-    fabric_quantity = Decimal("1.65") * pieces
+    fabric_quantity = Decimal("1.65") * pieces * Decimal("1.05")
     thread_quantity = Decimal("0.03") * pieces
     fabric_price = Decimal("80.00")
     thread_price = Decimal("1200.00")
@@ -240,8 +259,8 @@ def seed_order_records(db: Session) -> None:
     if client is None or style is None or yard is None or kilogram is None:
         raise RuntimeError("Demo reference records are missing; run the sample data script again.")
 
-    fabric = _material(db, "Demo Cotton Jersey", "fabric", yard)
-    thread = _material(db, "Demo Sewing Thread", "trim", kilogram)
+    fabric = _material(db, FABRIC_NAME, "fabric", yard)
+    thread = _material(db, THREAD_NAME, "trim", kilogram)
     order = db.scalar(select(Order).where(Order.order_no == ORDER_NUMBER))
     if order is None:
         order = Order(
@@ -279,10 +298,10 @@ def seed_order_records(db: Session) -> None:
 
 
 
-PO_NUMBER = "DEMO-PO-01"
-RECEIPT_NUMBER = "DEMO-GR-01"
-INVOICE_NUMBER = "DEMO-INV-01"
-PRODUCTION_LINE_NAME = "Demo Line A"
+PO_NUMBER = "BH-PO-2027-001"
+RECEIPT_NUMBER = "BH-GR-2027-001"
+INVOICE_NUMBER = "BH-INV-2027-001"
+PRODUCTION_LINE_NAME = "Sample Sewing Line 1"
 
 
 def _get_or_create_purchase_item(
@@ -462,31 +481,21 @@ def _cost_type(db: Session, name: str, cost_group: str) -> CostType:
 def _seed_actual_cost(
     db: Session,
     order: Order,
-    cost_type: CostType,
+    cost_type: str,
     cost_date: date,
     amount: Decimal,
-    source_table: str,
-    source_id: int,
+    source,
     note: str,
 ) -> None:
-    entry = db.scalar(
-        select(OrderCostEntry).where(
-            OrderCostEntry.source_table == source_table,
-            OrderCostEntry.source_id == source_id,
-        )
+    save_cost(
+        db,
+        order_id=order.id,
+        cost_type=cost_type,
+        amount_bdt=amount,
+        cost_date=cost_date,
+        source=source,
+        note=note,
     )
-    if entry is None:
-        db.add(
-            OrderCostEntry(
-                order_id=order.id,
-                cost_type_id=cost_type.id,
-                cost_date=cost_date,
-                amount_bdt=amount,
-                source_table=source_table,
-                source_id=source_id,
-                note=note,
-            )
-        )
 
 
 def _seed_shipment_and_payment(
@@ -585,10 +594,16 @@ def seed_transaction_records(db: Session) -> None:
     if order is None:
         raise RuntimeError("Demo order is missing; run the sample data script again.")
 
-    fabric = db.scalar(select(Material).where(Material.name == "Demo Cotton Jersey"))
-    thread = db.scalar(select(Material).where(Material.name == "Demo Sewing Thread"))
+    fabric = db.scalar(select(Material).where(Material.name == FABRIC_NAME))
+    thread = db.scalar(select(Material).where(Material.name == THREAD_NAME))
     if fabric is None or thread is None:
         raise RuntimeError("Demo materials are missing; run the sample data script again.")
+
+    # The demo script is safe to rerun: temporarily move a closed demo order
+    # back to paid so save_cost() can refresh its source-linked sample costs.
+    if order.status == "closed":
+        order.status = "paid"
+        db.flush()
 
     purchase_order, po_items, _, _ = _seed_purchase_and_receipt(db, order, admin, fabric, thread)
     _seed_stock_movement(db, order, admin, fabric, "received", Decimal("2079.000"), Decimal("80.0000"))
@@ -599,21 +614,21 @@ def seed_transaction_records(db: Session) -> None:
     pieces = sum(item.pieces for item in db.scalars(select(OrderItem).where(OrderItem.order_id == order.id)))
     production_entries = _seed_production(db, order, admin, pieces)
 
-    fabric_cost = _cost_type(db, "fabric", "material")
-    trim_cost = _cost_type(db, "trim", "material")
-    freight_cost = _cost_type(db, "freight", "commercial")
-    labour_cost = _cost_type(db, "labour", "making")
+    _cost_type(db, "fabric", "material")
+    _cost_type(db, "trim", "material")
+    _cost_type(db, "freight", "commercial")
+    _cost_type(db, "labour", "making")
     _seed_actual_cost(
-        db, order, fabric_cost, date(2027, 1, 20), po_items[0].quantity * po_items[0].price,
-        "purchase_order_items", po_items[0].id, "Demo fabric received for the order",
+        db, order, "fabric", date(2027, 1, 20), po_items[0].quantity * po_items[0].price,
+        po_items[0], "Demo fabric received for the order",
     )
     _seed_actual_cost(
-        db, order, trim_cost, date(2027, 1, 20), po_items[1].quantity * po_items[1].price,
-        "purchase_order_items", po_items[1].id, "Demo thread received for the order",
+        db, order, "trim", date(2027, 1, 20), po_items[1].quantity * po_items[1].price,
+        po_items[1], "Demo thread received for the order",
     )
     _seed_actual_cost(
-        db, order, freight_cost, date(2027, 1, 20), purchase_order.freight,
-        "purchase_orders", purchase_order.id, "Freight on the demo purchase order",
+        db, order, "freight", date(2027, 1, 20), purchase_order.freight,
+        purchase_order, "Freight on the demo purchase order",
     )
     labour_rate = db.scalar(select(LabourRate).where(LabourRate.valid_from == date(2027, 1, 1)))
     if labour_rate is None:
@@ -621,8 +636,8 @@ def seed_transaction_records(db: Session) -> None:
     for entry in production_entries:
         labour_amount = Decimal(entry.operators * entry.minutes_per_operator) * labour_rate.cost_per_minute
         _seed_actual_cost(
-            db, order, labour_cost, entry.work_date, labour_amount,
-            "production_entries", entry.id, f"Demo {entry.stage} labour",
+            db, order, "labour", entry.work_date, labour_amount,
+            entry, f"Demo {entry.stage} labour",
         )
 
     order_items = list(db.scalars(select(OrderItem).where(OrderItem.order_id == order.id)))

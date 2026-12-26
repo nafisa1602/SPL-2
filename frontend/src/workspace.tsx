@@ -5,6 +5,7 @@ import type { CurrentUser } from './auth'
 import { ProjectBrand } from './components/ProjectBrand'
 import { BasicRecordsPage } from './basic-records'
 import { AuditTrail } from './audit-trail'
+import { OrderManagement } from './order-management'
 import { UserManagement } from './user-management'
 
 type WorkspaceProps = {
@@ -163,6 +164,8 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
                   ? <UserManagement currentUserId={user.id} />
                   : page === 'Audit trail'
                     ? <AuditTrail />
+                  : page === 'Orders'
+                    ? <OrderManagement canCreate={user.role === 'administrator' || user.role === 'merchandiser'} role={user.role} />
                   : ['Clients', 'Suppliers', 'Units', 'Materials', 'Styles & BOM', 'Production lines'].includes(page)
                     ? <BasicRecordsPage page={pagePath(page).slice(1)} />
                   : <PlaceholderPage page={page} />}

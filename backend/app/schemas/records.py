@@ -1,9 +1,27 @@
 """Request and response shapes for the FR-02 basic records."""
 
 from decimal import Decimal
-from typing import Literal
+from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+
+
+class NonNullPatch(BaseModel):
+    """Reject explicit null for fields that map to non-null database columns."""
+
+    required_on_patch: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_nulls(cls, values):
+        if isinstance(values, dict):
+            null_fields = cls.required_on_patch.intersection(
+                field for field, value in values.items() if value is None
+            )
+            if null_fields:
+                names = ", ".join(sorted(null_fields))
+                raise ValueError(f"These fields cannot be null: {names}")
+        return values
 
 
 class ClientCreate(BaseModel):
@@ -13,7 +31,8 @@ class ClientCreate(BaseModel):
     email: EmailStr | None = None
 
 
-class ClientUpdate(BaseModel):
+class ClientUpdate(NonNullPatch):
+    required_on_patch = frozenset({"company_name", "country"})
     company_name: str | None = Field(default=None, min_length=1, max_length=120)
     country: str | None = Field(default=None, min_length=1, max_length=120)
     contact_person: str | None = Field(default=None, max_length=120)
@@ -30,7 +49,8 @@ class SupplierCreate(BaseModel):
     country: str = Field(min_length=1, max_length=120)
 
 
-class SupplierUpdate(BaseModel):
+class SupplierUpdate(NonNullPatch):
+    required_on_patch = frozenset({"name", "country"})
     name: str | None = Field(default=None, min_length=1, max_length=120)
     country: str | None = Field(default=None, min_length=1, max_length=120)
 
@@ -44,7 +64,8 @@ class UnitCreate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
 
 
-class UnitUpdate(BaseModel):
+class UnitUpdate(NonNullPatch):
+    required_on_patch = frozenset({"name"})
     name: str | None = Field(default=None, min_length=1, max_length=50)
 
 
@@ -60,7 +81,8 @@ class MaterialCreate(BaseModel):
     hs_code: str | None = Field(default=None, max_length=12)
 
 
-class MaterialUpdate(BaseModel):
+class MaterialUpdate(NonNullPatch):
+    required_on_patch = frozenset({"name", "category", "unit_id"})
     name: str | None = Field(default=None, min_length=1, max_length=120)
     category: Literal["fabric", "trim", "packing"] | None = None
     unit_id: int | None = Field(default=None, gt=0)
@@ -77,6 +99,7 @@ class BomItemInput(BaseModel):
     material_id: int = Field(gt=0)
     consumption: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
     consumption_basis: Literal["per_piece", "per_dozen"]
+    shrinkage_percent: Decimal = Field(default=Decimal("0"), ge=0, lt=100, max_digits=6, decimal_places=3)
 
 
 class BomItemOut(BomItemInput):
@@ -93,7 +116,8 @@ class StyleCreate(BaseModel):
     bom_items: list[BomItemInput] = Field(min_length=1)
 
 
-class StyleUpdate(BaseModel):
+class StyleUpdate(NonNullPatch):
+    required_on_patch = frozenset({"style_no", "description"})
     style_no: str | None = Field(default=None, min_length=1, max_length=50)
     description: str | None = Field(default=None, min_length=1, max_length=255)
     smv: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=3)
@@ -114,7 +138,8 @@ class ProductionLineCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
-class ProductionLineUpdate(BaseModel):
+class ProductionLineUpdate(NonNullPatch):
+    required_on_patch = frozenset({"name"})
     name: str | None = Field(default=None, min_length=1, max_length=120)
 
 

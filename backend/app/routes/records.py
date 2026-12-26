@@ -63,6 +63,7 @@ def _style_out(style: Style) -> StyleOut:
                 unit_name=item.material.unit.name,
                 consumption=item.consumption,
                 consumption_basis=item.consumption_basis,
+                shrinkage_percent=item.shrinkage_percent,
             )
             for item in style.bom_items
         ],

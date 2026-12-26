@@ -541,7 +541,7 @@
 
 .bom-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.5fr) minmax(100px, 0.8fr) minmax(130px, 1fr) auto;
+  grid-template-columns: minmax(180px, 1.5fr) minmax(90px, 0.8fr) minmax(120px, 0.9fr) minmax(110px, 0.75fr) auto;
   align-items: end;
   gap: 10px;
   padding: 11px;
@@ -813,4 +813,179 @@
   .audit-entry-summary time { width: 100%; text-align: left; }
   .audit-change-grid { grid-template-columns: 1fr; }
   .audit-change-grid > div + div { border-top: 1px solid var(--border-hairline); border-left: 0; }
+}
+
+.orders-sheet {
+  padding: 26px 30px 30px;
+}
+
+.orders-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px;
+  background: var(--surface-folio);
+  border: 1px solid var(--border-hairline);
+}
+
+.orders-search {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.8fr) minmax(150px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 17px;
+  padding: 15px;
+  background: var(--surface-folio);
+  border: 1px solid var(--border-hairline);
+}
+
+.orders-search .btn-primary {
+  min-height: 40px;
+}
+
+.order-item-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  grid-column: 1 / -1;
+}
+
+.order-item-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(130px, 1.4fr) minmax(110px, 0.8fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-paper);
+}
+
+.order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 22px;
+}
+
+.order-card {
+  padding: 17px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-paper);
+}
+
+.order-card > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-card > header .font-mono {
+  color: var(--accent-crimson);
+  font-size: 11px;
+}
+
+.order-card h3 {
+  margin: 5px 0 0;
+  color: var(--ink-primary);
+  font-size: 22px;
+}
+
+.order-status {
+  padding: 5px 9px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  color: var(--accent-teal);
+  background: #E3EEE8;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+.order-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 14px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.order-meta strong {
+  color: var(--ink-primary);
+}
+
+.order-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-hairline);
+}
+
+.order-variants span {
+  display: flex;
+  gap: 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-hairline);
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.order-variants strong {
+  color: var(--ink-primary);
+}
+
+.order-card-actions {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.order-card-actions .records-field {
+  min-width: 180px;
+}
+
+.order-card-actions .records-edit {
+  min-height: 38px;
+}
+
+.order-history {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 13px 0 0;
+  padding: 12px 12px 12px 29px;
+  border-top: 1px dashed var(--border-hairline);
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+
+.order-history li {
+  padding-left: 2px;
+}
+
+.order-history small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 760px) {
+  .orders-sheet { padding: 20px 15px; }
+  .orders-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orders-search { grid-template-columns: 1fr 1fr; }
+  .orders-search > .records-field:first-child { grid-column: 1 / -1; }
+  .order-item-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 500px) {
+  .orders-form { grid-template-columns: 1fr; }
+  .orders-search { grid-template-columns: 1fr; }
+  .orders-search > .records-field:first-child { grid-column: auto; }
+  .order-item-editor { grid-column: auto; }
+  .order-item-row { grid-template-columns: 1fr; }
+  .order-card-actions { align-items: stretch; flex-direction: column; }
 }

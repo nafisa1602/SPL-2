@@ -45,24 +45,26 @@ def test_style_bom_can_be_replaced_and_is_returned_with_names(web, login):
             "style_no": "ST-100",
             "description": "Basic shirt",
             "smv": 12.5,
-            "bom_items": [{"material_id": material["id"], "consumption": 1.25, "consumption_basis": "per_piece"}],
+            "bom_items": [{"material_id": material["id"], "consumption": 1.25, "consumption_basis": "per_piece", "shrinkage_percent": 5.5}],
         },
         headers=headers,
     )
     assert style.status_code == 201
     assert style.json()["bom_items"][0]["material_name"] == "Lining"
+    assert style.json()["bom_items"][0]["shrinkage_percent"] == "5.500"
 
     updated = web.patch(
         f"/records/styles/{style.json()['id']}",
         json={
             "description": "Basic shirt v2",
-            "bom_items": [{"material_id": material["id"], "consumption": 1.5, "consumption_basis": "per_dozen"}],
+            "bom_items": [{"material_id": material["id"], "consumption": 1.5, "consumption_basis": "per_dozen", "shrinkage_percent": 2.5}],
         },
         headers=headers,
     )
     assert updated.status_code == 200
     assert updated.json()["description"] == "Basic shirt v2"
     assert updated.json()["bom_items"][0]["consumption_basis"] == "per_dozen"
+    assert updated.json()["bom_items"][0]["shrinkage_percent"] == "2.500"
 
 
 def test_records_reject_duplicate_names_and_unknown_units(web, login):
@@ -76,3 +78,23 @@ def test_records_reject_duplicate_names_and_unknown_units(web, login):
         headers=headers,
     )
     assert bad_material.status_code == 422
+
+
+def test_patch_rejects_null_for_required_fields_without_crashing(web, login):
+    headers = login()
+    client = web.post("/records/clients", json={"company_name": "Null Test Buyer", "country": "Bangladesh"}, headers=headers).json()
+    supplier = web.post("/records/suppliers", json={"name": "Null Test Supplier", "country": "Bangladesh"}, headers=headers).json()
+    unit = web.post("/records/units", json={"name": "piece"}, headers=headers).json()
+    material = web.post("/records/materials", json={"name": "Null Test Fabric", "category": "fabric", "unit_id": unit["id"]}, headers=headers).json()
+    style = web.post("/records/styles", json={"style_no": "NULL-1", "description": "Null test", "bom_items": [{"material_id": material["id"], "consumption": 1, "consumption_basis": "per_piece"}]}, headers=headers).json()
+    line = web.post("/records/production-lines", json={"name": "Null test line"}, headers=headers).json()
+
+    requests = [
+        (f"/records/clients/{client['id']}", {"company_name": None}),
+        (f"/records/suppliers/{supplier['id']}", {"country": None}),
+        (f"/records/units/{unit['id']}", {"name": None}),
+        (f"/records/materials/{material['id']}", {"unit_id": None}),
+        (f"/records/styles/{style['id']}", {"description": None}),
+        (f"/records/production-lines/{line['id']}", {"name": None}),
+    ]
+    assert all(web.patch(path, json=body, headers=headers).status_code == 422 for path, body in requests)
