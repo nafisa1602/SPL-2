@@ -11,7 +11,19 @@ type LoginReply = {
   token_type: 'bearer'
 }
 
+type ErrorBody = {
+  detail?: unknown
+}
+
+const apiBase = '/api'
 const tokenKey = 'cost-runner.access-token'
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
 
 export function getStoredToken() {
   return window.localStorage.getItem(tokenKey)
@@ -21,39 +33,44 @@ export function clearStoredToken() {
   window.localStorage.removeItem(tokenKey)
 }
 
-async function errorMessage(response: Response) {
+async function errorMessage(response: Response): Promise<string> {
   try {
-    const body = (await response.json()) as { detail?: string }
-    if (body.detail) return body.detail
+    const body = (await response.json()) as ErrorBody
+    if (typeof body.detail === 'string') return body.detail
+    if (Array.isArray(body.detail)) return 'Please check the values you entered.'
   } catch {
     // Use the status-based message below when the reply has no JSON body.
   }
   return `Request failed (${response.status})`
 }
 
+async function apiError(response: Response) {
+  return new ApiError(await errorMessage(response), response.status)
+}
+
 export async function getCurrentUser(token: string): Promise<CurrentUser> {
-  const response = await fetch('/auth/me', {
+  const response = await fetch(`${apiBase}/auth/me`, {
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!response.ok) throw new Error(await errorMessage(response))
+  if (!response.ok) throw await apiError(response)
   return (await response.json()) as CurrentUser
 }
 
 export async function signIn(email: string, password: string): Promise<CurrentUser> {
   const form = new URLSearchParams({ username: email, password })
-  const response = await fetch('/auth/login', {
+  const response = await fetch(`${apiBase}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form,
   })
-  if (!response.ok) throw new Error(await errorMessage(response))
+  if (!response.ok) throw await apiError(response)
 
   const result = (await response.json()) as LoginReply
   window.localStorage.setItem(tokenKey, result.access_token)
   try {
     return await getCurrentUser(result.access_token)
   } catch (error) {
-    clearStoredToken()
+    if (error instanceof ApiError && error.status === 401) clearStoredToken()
     throw error
   }
 }
@@ -70,7 +87,7 @@ export async function createStaffAccount(data: StaffAccountInput): Promise<Curre
   const token = getStoredToken()
   if (!token) throw new Error('Your session ended. Please sign in again.')
 
-  const response = await fetch('/users', {
+  const response = await fetch(`${apiBase}/users`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -78,6 +95,6 @@ export async function createStaffAccount(data: StaffAccountInput): Promise<Curre
     },
     body: JSON.stringify({ ...data, phone: data.phone || null }),
   })
-  if (!response.ok) throw new Error(await errorMessage(response))
+  if (!response.ok) throw await apiError(response)
   return (await response.json()) as CurrentUser
 }

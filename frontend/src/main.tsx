@@ -1,42 +1,55 @@
-import { StrictMode, useEffect, useState, type FormEvent } from 'react'
+import { StrictMode, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom'
+import { ApiError, clearStoredToken, getCurrentUser, getStoredToken, signIn, type CurrentUser } from './auth'
 import { Workspace } from './workspace'
-import { clearStoredToken, getCurrentUser, getStoredToken, signIn, type CurrentUser } from './auth'
 import './styles.css'
 
 function App() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
+  const [sessionUnavailable, setSessionUnavailable] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    let active = true
+  const checkSession = useCallback(async () => {
     const token = getStoredToken()
     if (!token) {
+      setUser(null)
+      setSessionUnavailable(false)
       setCheckingSession(false)
-      return () => {
-        active = false
-      }
+      return
     }
 
-    getCurrentUser(token)
-      .then((currentUser) => {
-        if (active) setUser(currentUser)
-      })
-      .catch(() => {
+    setCheckingSession(true)
+    setSessionUnavailable(false)
+    try {
+      setUser(await getCurrentUser(token))
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
         clearStoredToken()
-      })
-      .finally(() => {
-        if (active) setCheckingSession(false)
-      })
-
-    return () => {
-      active = false
+        setUser(null)
+      } else {
+        setSessionUnavailable(true)
+      }
+    } finally {
+      setCheckingSession(false)
     }
   }, [])
+
+  useEffect(() => {
+    void checkSession()
+  }, [checkSession])
+
+  useEffect(() => {
+    if (checkingSession || sessionUnavailable) return
+    if (user && location.pathname === '/login') navigate('/', { replace: true })
+    if (!user && location.pathname !== '/login') navigate('/login', { replace: true })
+  }, [checkingSession, location.pathname, navigate, sessionUnavailable, user])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,6 +76,27 @@ function App() {
     return (
       <main className="grid min-h-screen place-items-center bg-slate-50 px-6 text-sm text-slate-600">
         Checking your session…
+      </main>
+    )
+  }
+
+  if (sessionUnavailable) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 px-6 py-12 text-slate-900">
+        <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
+          <Brand />
+          <h1 className="mt-10 text-2xl font-semibold tracking-tight">Can’t verify your session</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            The backend did not confirm your saved login. Your session is still saved; check that the backend is running and try again.
+          </p>
+          <button
+            className="mt-7 w-full rounded-lg bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-200"
+            onClick={() => void checkSession()}
+            type="button"
+          >
+            Try again
+          </button>
+        </section>
       </main>
     )
   }
@@ -145,6 +179,8 @@ function Brand() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 )
