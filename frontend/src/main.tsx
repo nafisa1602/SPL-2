@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Workspace } from './workspace'
 import { clearStoredToken, getCurrentUser, getStoredToken, signIn, type CurrentUser } from './auth'
 import './styles.css'
 
@@ -66,28 +67,7 @@ function App() {
     )
   }
 
-  if (user) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 px-6 py-12 text-slate-900">
-        <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
-          <Brand />
-          <div className="mt-10">
-            <p className="text-sm font-medium text-teal-700">You’re signed in</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Welcome, {user.name}</h1>
-            <p className="mt-3 text-slate-600">{user.email}</p>
-            <p className="mt-1 text-sm text-slate-500">Role: {user.role.replaceAll('_', ' ')}</p>
-          </div>
-          <button
-            className="mt-8 w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200"
-            onClick={handleSignOut}
-            type="button"
-          >
-            Log out
-          </button>
-        </section>
-      </main>
-    )
-  }
+  if (user) return <Workspace user={user} onLogout={handleSignOut} />
 
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 px-6 py-12 text-slate-900">

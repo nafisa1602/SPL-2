@@ -57,3 +57,27 @@ export async function signIn(email: string, password: string): Promise<CurrentUs
     throw error
   }
 }
+
+export type StaffAccountInput = {
+  name: string
+  email: string
+  phone?: string
+  password: string
+  role: string
+}
+
+export async function createStaffAccount(data: StaffAccountInput): Promise<CurrentUser> {
+  const token = getStoredToken()
+  if (!token) throw new Error('Your session ended. Please sign in again.')
+
+  const response = await fetch('/users', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ ...data, phone: data.phone || null }),
+  })
+  if (!response.ok) throw new Error(await errorMessage(response))
+  return (await response.json()) as CurrentUser
+}
