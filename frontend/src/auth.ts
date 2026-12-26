@@ -98,3 +98,14 @@ export async function createStaffAccount(data: StaffAccountInput): Promise<Curre
   if (!response.ok) throw await apiError(response)
   return (await response.json()) as CurrentUser
 }
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken()
+  if (!token) throw new Error('Your session ended. Please sign in again.')
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', `Bearer ${token}`)
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  const response = await fetch(`${apiBase}${path}`, { ...init, headers })
+  if (!response.ok) throw await apiError(response)
+  return (await response.json()) as T
+}

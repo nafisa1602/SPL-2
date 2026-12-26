@@ -3,6 +3,7 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import type { CurrentUser } from './auth'
 import { ProjectBrand } from './components/ProjectBrand'
+import { BasicRecordsPage } from './basic-records'
 import { UserManagement } from './user-management'
 
 type WorkspaceProps = {
@@ -17,8 +18,10 @@ const menuByRole: Record<string, string[]> = {
     'Audit trail',
     'Clients',
     'Suppliers',
+    'Units',
     'Materials',
     'Styles & BOM',
+    'Production lines',
     'Orders',
     'Purchase orders',
     'Stock',
@@ -31,6 +34,7 @@ const menuByRole: Record<string, string[]> = {
     'Overview',
     'Clients',
     'Suppliers',
+    'Units',
     'Materials',
     'Styles & BOM',
     'Orders',
@@ -40,7 +44,7 @@ const menuByRole: Record<string, string[]> = {
     'Cost reports',
     'Forecasts',
   ],
-  store_officer: ['Overview', 'Materials', 'Purchase orders', 'Stock'],
+  store_officer: ['Overview', 'Units', 'Materials', 'Purchase orders', 'Stock'],
   production_officer: ['Overview', 'Orders', 'Production', 'Production lines'],
   commercial_officer: [
     'Overview',
@@ -156,6 +160,8 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
                 ? <Overview user={user} menu={menu} />
                 : page === 'Users' && user.role === 'administrator'
                   ? <UserManagement />
+                  : ['Clients', 'Suppliers', 'Units', 'Materials', 'Styles & BOM', 'Production lines'].includes(page)
+                    ? <BasicRecordsPage page={pagePath(page).slice(1)} />
                   : <PlaceholderPage page={page} />}
               key={page}
               path={pagePath(page)}
