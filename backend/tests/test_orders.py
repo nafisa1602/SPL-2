@@ -123,3 +123,22 @@ def test_order_lifecycle_records_each_valid_transition_and_rejects_skips(web, lo
         "inquiry", "costed", "confirmed", "material_sourcing", "in_production", "quality_check", "shipped", "paid", "closed",
     ]
     assert web.post(f"/orders/{order_id}/status", json={"status": "cancelled"}, headers=headers).status_code == 409
+
+
+def test_merchandiser_can_start_material_sourcing_after_confirmation(web, login, add_user):
+    admin_headers = login()
+    client, style = make_order_dependencies(web, admin_headers)
+    merch_headers = add_user("merchandiser")
+    created = web.post(
+        "/orders",
+        json={
+            "order_no": "NW-SOURCE-1", "client_id": client["id"], "style_id": style["id"],
+            "unit_price": "5.25", "currency": "USD", "delivery_date": "2027-03-15",
+            "items": [{"size": "M", "colour": "Navy", "pieces": 25}],
+        },
+        headers=merch_headers,
+    ).json()
+    for status in ("costed", "confirmed", "material_sourcing"):
+        reply = web.post(f"/orders/{created['id']}/status", json={"status": status}, headers=merch_headers)
+        assert reply.status_code == 200
+        assert reply.json()["status"] == status

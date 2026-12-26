@@ -116,7 +116,7 @@ export function OrderManagement({ canCreate, role }: { canCreate: boolean; role:
   const statusesForRole = (status: string) => {
     const possible = nextStatus[status] ?? []
     if (role === 'administrator' || role === 'management') return possible
-    const allowed = role === 'merchandiser' ? ['inquiry', 'costed', 'confirmed', 'cancelled']
+    const allowed = role === 'merchandiser' ? ['inquiry', 'costed', 'confirmed', 'material_sourcing', 'cancelled']
       : role === 'production_officer' ? ['in_production', 'quality_check']
         : role === 'commercial_officer' ? ['shipped', 'paid']
           : role === 'accountant' ? ['paid', 'closed'] : []
