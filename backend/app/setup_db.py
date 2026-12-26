@@ -1,4 +1,4 @@
-"""Creates the tables, the roles and the first administrator.
+"""Creates the tables, the roles, the cost types and the first administrator.
 
 Run it the first time, and again after pulling new migrations:  python -m app.setup_db
 """
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal, engine
 from app.models.user import ROLES, Role, User
 from app.security import hash_password
+from app.services.ledger import add_cost_types
 
 ALEMBIC = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
 
@@ -46,6 +47,7 @@ def main():
     update_tables()
     with SessionLocal() as db:
         add_roles(db)
+        add_cost_types(db)
         if db.scalar(select(User).limit(1)):
             print("Tables are ready. An administrator already exists.")
             return
