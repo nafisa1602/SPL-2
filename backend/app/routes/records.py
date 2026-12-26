@@ -252,6 +252,8 @@ def update_style(record_id: int, data: StyleUpdate, db: Session = Depends(get_db
         setattr(row, key, value)
     if data.bom_items is not None:
         _check_bom(db, data.bom_items)
+        row.bom_items = []
+        db.flush()
         row.bom_items = [BomItem(**item.model_dump()) for item in data.bom_items]
     db.flush()
     db.expire(row, ["bom_items"])
