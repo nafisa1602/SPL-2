@@ -1,18 +1,33 @@
 """Creates the tables, the roles and the first administrator.
 
-Run once:  python -m app.setup_db
+Run it the first time, and again after pulling new migrations:  python -m app.setup_db
 """
 
 from getpass import getpass
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from pydantic import EmailStr, TypeAdapter
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
-from app import models  # noqa: F401  (loads every table)
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal, engine
 from app.models.user import ROLES, Role, User
 from app.security import hash_password
+
+ALEMBIC = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
+
+
+def update_tables():
+    """Run every migration that this database has not had yet."""
+    tables = inspect(engine).get_table_names()
+    if "users" in tables and "alembic_version" not in tables:
+        raise SystemExit(
+            "This database is older than the migrations. "
+            "Delete it (cost_runner.db if you use SQLite) and run this again."
+        )
+    command.upgrade(ALEMBIC, "head")
 
 
 def add_roles(db: Session):
@@ -28,7 +43,7 @@ def add_admin(db: Session, name: str, email: str, password: str):
 
 
 def main():
-    Base.metadata.create_all(engine)
+    update_tables()
     with SessionLocal() as db:
         add_roles(db)
         if db.scalar(select(User).limit(1)):
