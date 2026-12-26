@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from sqlalchemy import ForeignKey, Index, String
+from sqlalchemy import ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -25,7 +25,13 @@ class OrderCostEntry(Base):
     """
 
     __tablename__ = "order_cost_entries"
-    __table_args__ = (Index("ix_cost_entries_source", "source_table", "source_id"),)
+    __table_args__ = (
+        Index("ix_cost_entries_source", "source_table", "source_id"),
+        # One source can add each cost type only once to an order, so nothing is counted twice.
+        UniqueConstraint(
+            "order_id", "cost_type_id", "source_table", "source_id", name="uq_cost_entries_once"
+        ),
+    )
 
     id: Mapped[ID]
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
