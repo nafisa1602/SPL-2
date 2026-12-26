@@ -94,6 +94,7 @@ Made from the code by `python -m app.show_tables`. Do not edit by hand.
 | material_id | INTEGER | FK → materials | no |
 | consumption | NUMERIC(14, 3) |  | no |
 | consumption_basis | VARCHAR(50) |  | no |
+| shrinkage_percent | NUMERIC(6, 3) |  | no |
 
 ### orders
 
@@ -103,6 +104,7 @@ Made from the code by `python -m app.show_tables`. Do not edit by hand.
 | order_no | VARCHAR(50) | unique | no |
 | client_id | INTEGER | FK → clients | no |
 | style_id | INTEGER | FK → styles | no |
+| sales_contract_id | INTEGER | FK → sales_contracts | yes |
 | unit_price | NUMERIC(12, 4) |  | no |
 | currency | VARCHAR(3) |  | no |
 | delivery_date | DATE |  | no |
@@ -143,7 +145,11 @@ Made from the code by `python -m app.show_tables`. Do not edit by hand.
 | unit_price | NUMERIC(12, 4) |  | no |
 | pieces | INTEGER |  | no |
 | wash_per_dozen | NUMERIC(12, 4) |  | no |
-| cm_per_dozen | NUMERIC(12, 4) |  | no |
+| cm_method | VARCHAR(50) |  | no |
+| cm_per_dozen | NUMERIC(12, 4) |  | yes |
+| smv | NUMERIC(14, 3) |  | yes |
+| cost_per_minute | NUMERIC(12, 4) |  | yes |
+| efficiency_percent | NUMERIC(6, 3) |  | yes |
 | additional_percent | NUMERIC(6, 3) |  | no |
 | exchange_rate_used | NUMERIC(12, 6) |  | no |
 | planned_cost | NUMERIC(14, 2) |  | no |
@@ -181,6 +187,18 @@ Made from the code by `python -m app.show_tables`. Do not edit by hand.
 
 ## 1.4 Purchase and inventory
 
+### sales_contracts
+
+| Column | Type | Key | Can be empty |
+|---|---|---|---|
+| id | INTEGER | PK | no |
+| contract_no | VARCHAR(50) | unique | no |
+| client_id | INTEGER | FK → clients | no |
+| contract_date | DATE |  | no |
+| value | NUMERIC(14, 2) |  | no |
+| currency | VARCHAR(3) |  | no |
+| credit_days | INTEGER |  | no |
+
 ### letters_of_credit
 
 | Column | Type | Key | Can be empty |
@@ -188,9 +206,12 @@ Made from the code by `python -m app.show_tables`. Do not edit by hand.
 | id | INTEGER | PK | no |
 | lc_no | VARCHAR(50) | unique | no |
 | supplier_id | INTEGER | FK → suppliers | no |
+| sales_contract_id | INTEGER | FK → sales_contracts | yes |
 | issue_date | DATE |  | no |
 | value | NUMERIC(14, 2) |  | no |
 | currency | VARCHAR(3) |  | no |
+| credit_days | INTEGER |  | no |
+| interest_percent | NUMERIC(6, 3) |  | no |
 | payment_due_date | DATE |  | yes |
 
 ### purchase_orders
@@ -332,6 +353,7 @@ Made from the code by `python -m app.show_tables`. Do not edit by hand.
 | currency | VARCHAR(3) |  | no |
 | exchange_rate_used | NUMERIC(12, 6) |  | no |
 | amount_bdt | NUMERIC(14, 2) |  | no |
+| interest_bdt | NUMERIC(14, 2) |  | no |
 | entered_by | INTEGER | FK → users | no |
 
 ### tax_rules

@@ -50,6 +50,7 @@ class Payment(Base):
     currency: Mapped[Currency]
     exchange_rate_used: Mapped[Rate]
     amount_bdt: Mapped[Money]
+    interest_bdt: Mapped[Money] = mapped_column(default=0)  # kept by the bank for paying early
     entered_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
 

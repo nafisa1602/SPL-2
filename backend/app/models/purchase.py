@@ -6,7 +6,21 @@ from sqlalchemy import CheckConstraint, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models.types import ID, Code, CreatedAt, Currency, Money, Price, Quantity, Rate
+from app.models.types import ID, Code, CreatedAt, Currency, Money, Percent, Price, Quantity, Rate
+
+
+class SalesContract(Base):
+    """The agreement with a client. Supplier letters of credit are opened against it."""
+
+    __tablename__ = "sales_contracts"
+
+    id: Mapped[ID]
+    contract_no: Mapped[Code] = mapped_column(unique=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
+    contract_date: Mapped[date]
+    value: Mapped[Money]
+    currency: Mapped[Currency]
+    credit_days: Mapped[int] = mapped_column(default=0)  # 0 = the client pays at sight
 
 
 class LetterOfCredit(Base):
@@ -15,9 +29,12 @@ class LetterOfCredit(Base):
     id: Mapped[ID]
     lc_no: Mapped[Code] = mapped_column(unique=True)
     supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"))
+    sales_contract_id: Mapped[int | None] = mapped_column(ForeignKey("sales_contracts.id"))
     issue_date: Mapped[date]
     value: Mapped[Money]
     currency: Mapped[Currency]
+    credit_days: Mapped[int] = mapped_column(default=0)  # 0 = paid at sight
+    interest_percent: Mapped[Percent] = mapped_column(default=0)  # yearly, for paying later
     payment_due_date: Mapped[date | None]
 
 

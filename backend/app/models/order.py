@@ -6,7 +6,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models.types import ID, Code, CreatedAt, Currency, Name, Price, Quantity
+from app.models.types import ID, Code, CreatedAt, Currency, Name, Percent, Price, Quantity
 
 ORDER_STATUSES = [
     "inquiry",
@@ -73,13 +73,19 @@ class BomItem(Base):
     """One material in the Bill of Materials of a style."""
 
     __tablename__ = "bom_items"
-    __table_args__ = (UniqueConstraint("style_id", "material_id"),)
+    __table_args__ = (
+        UniqueConstraint("style_id", "material_id"),
+        CheckConstraint(
+            "shrinkage_percent >= 0 AND shrinkage_percent < 100", name="bom_items_shrinkage_range"
+        ),
+    )
 
     id: Mapped[ID]
     style_id: Mapped[int] = mapped_column(ForeignKey("styles.id"))
     material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
     consumption: Mapped[Quantity]
     consumption_basis: Mapped[Code]  # per_dozen or per_piece
+    shrinkage_percent: Mapped[Percent] = mapped_column(default=0)  # fabric lost in washing
 
     material: Mapped[Material] = relationship()
 
@@ -91,6 +97,7 @@ class Order(Base):
     order_no: Mapped[Code] = mapped_column(unique=True)
     client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
     style_id: Mapped[int] = mapped_column(ForeignKey("styles.id"))
+    sales_contract_id: Mapped[int | None] = mapped_column(ForeignKey("sales_contracts.id"))
     unit_price: Mapped[Price]
     currency: Mapped[Currency]
     delivery_date: Mapped[date]
