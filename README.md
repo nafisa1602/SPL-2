@@ -21,6 +21,8 @@ uvicorn app.main:app --reload
 
 Then open http://127.0.0.1:8000/docs
 
+Run `python -m app.setup_db` again after pulling new code. It updates your tables and keeps your data.
+
 ## Run the tests
 
 ```bash
@@ -37,6 +39,7 @@ backend/app/
   schemas/     what each API receives and sends back
   services/    formulas and business rules
   models/      the database tables
+backend/migrations/ the history of table changes
 backend/tests/ automatic checks
 docs/          database tables, made from the code
 ```
@@ -44,3 +47,13 @@ docs/          database tables, made from the code
 ## Database
 
 The tables are listed in [docs/database.md](docs/database.md), which is made from the code.
+
+After changing a table in `app/models`, run these inside `backend`:
+
+```bash
+alembic revision --autogenerate -m "what changed"   # writes the migration, read it before using it
+alembic upgrade head                                # changes your database
+python -m app.show_tables                           # updates docs/database.md
+```
+
+Commit the model, the migration and `docs/database.md` together. Never edit a migration that is already pushed.
