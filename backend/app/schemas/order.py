@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class OrderItemCreate(BaseModel):
@@ -21,6 +21,13 @@ class OrderCreate(BaseModel):
     currency: str = Field(min_length=3, max_length=3, pattern="^[A-Z]{3}$")
     delivery_date: date
     items: list[OrderItemCreate] = Field(min_length=1)
+
+    @field_validator("delivery_date")
+    @classmethod
+    def delivery_date_must_not_be_in_the_past(cls, value: date) -> date:
+        if value < date.today():
+            raise ValueError("Delivery date cannot be in the past")
+        return value
 
 
 class OrderItemOut(OrderItemCreate):

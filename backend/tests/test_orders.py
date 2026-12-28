@@ -86,6 +86,21 @@ def test_order_rejects_duplicate_size_colour_pairs_and_duplicate_order_number(we
     assert web.post("/orders", json=payload, headers=headers).status_code == 409
 
 
+def test_order_rejects_delivery_date_in_the_past(web, login):
+    headers = login()
+    client, style = make_order_dependencies(web, headers)
+    reply = web.post(
+        "/orders",
+        json={
+            "order_no": "NW-PAST-1", "client_id": client["id"], "style_id": style["id"],
+            "unit_price": "5.25", "currency": "USD", "delivery_date": "2000-01-01",
+            "items": [{"size": "M", "colour": "Navy", "pieces": 25}],
+        },
+        headers=headers,
+    )
+    assert reply.status_code == 422
+
+
 def test_only_admin_and_merchandiser_can_create_orders(web, add_user, login):
     client, style = make_order_dependencies(web, login())
     payload = {
@@ -116,6 +131,9 @@ def test_order_lifecycle_records_each_valid_transition_and_rejects_skips(web, lo
         changed = web.post(f"/orders/{order_id}/status", json={"status": status}, headers=headers)
         assert changed.status_code == 200
         assert changed.json()["status"] == status
+        if status in ("in_production", "quality_check"):
+            cancelled = web.post(f"/orders/{order_id}/status", json={"status": "cancelled"}, headers=headers)
+            assert cancelled.status_code == 409
 
     history = web.get(f"/orders/{order_id}/status-history", headers=headers)
     assert history.status_code == 200

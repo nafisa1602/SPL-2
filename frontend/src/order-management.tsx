@@ -123,6 +123,9 @@ export function OrderManagement({ canCreate, role }: { canCreate: boolean; role:
     return possible.filter((item) => allowed.includes(item))
   }
   const totalPieces = (order: Order) => order.items.reduce((total, item) => total + item.pieces, 0)
+  const localToday = new Date()
+  localToday.setMinutes(localToday.getMinutes() - localToday.getTimezoneOffset())
+  const minDeliveryDate = localToday.toISOString().slice(0, 10)
 
   return <section className="paper-sheet orders-sheet">
     <header className="records-heading"><div><span className="eyebrow">Order register</span><h2 className="font-serif">Orders</h2></div><span className="ink-stamp ink-stamp--teal">{orders.length} orders</span></header>
@@ -137,7 +140,7 @@ export function OrderManagement({ canCreate, role }: { canCreate: boolean; role:
       <label className="records-field"><span>Style</span><select className="auth-input" required value={styleId} onChange={(event) => setStyleId(event.target.value)}><option value="">Choose style</option>{styles.map((style) => <option key={style.id} value={style.id}>{style.style_no} · {style.description}</option>)}</select></label>
       <label className="records-field"><span>Unit price</span><input className="auth-input" min="0.0001" required step="0.0001" type="number" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} /></label>
       <label className="records-field"><span>Currency</span><input className="auth-input" maxLength={3} minLength={3} required value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} /></label>
-      <label className="records-field"><span>Delivery date</span><input className="auth-input" required type="date" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} /></label>
+      <label className="records-field"><span>Delivery date</span><input className="auth-input" min={minDeliveryDate} required type="date" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} /></label>
       <div className="order-item-editor"><div className="bom-editor-heading"><h3 className="font-serif">Size and colour quantities</h3><button className="records-edit" onClick={() => setItems([...items, { size: '', colour: '', pieces: '' }])} type="button">+ Add variant</button></div>
         {items.map((item, index) => <div className="order-item-row" key={index}>
           <label className="records-field"><span>Size</span><input className="auth-input" required value={item.size} onChange={(event) => changeItem(index, { size: event.target.value })} /></label>
