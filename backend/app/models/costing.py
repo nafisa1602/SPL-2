@@ -6,6 +6,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueCons
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.order import Order
 from app.models.types import ID, Code, CreatedAt, Money, Name, Percent, Price, Quantity, Rate
 
 
@@ -46,7 +47,10 @@ class OrderCosting(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[CreatedAt]
 
-    lines: Mapped[list["CostingLine"]] = relationship()
+    order: Mapped[Order] = relationship()
+    lines: Mapped[list["CostingLine"]] = relationship(
+        cascade="all, delete-orphan", order_by="CostingLine.id"
+    )
 
 
 class CostingLine(Base):
@@ -58,7 +62,7 @@ class CostingLine(Base):
     costing_id: Mapped[int] = mapped_column(ForeignKey("order_costings.id"))
     material_id: Mapped[int | None] = mapped_column(ForeignKey("materials.id"))
     description: Mapped[Name]
-    quantity: Mapped[Quantity]
+    quantity: Mapped[Quantity]  # in pieces when price_basis is dozen
     price: Mapped[Price]
     price_basis: Mapped[Code]  # yard, kg, piece, dozen
     amount: Mapped[Money]

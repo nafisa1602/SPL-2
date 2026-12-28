@@ -37,6 +37,42 @@ def line_cost(quantity: Decimal, price: Decimal, priced_per_dozen: bool = False)
     return quantity * price
 
 
+def washed_quantity(quantity: Decimal, shrinkage_percent: Decimal) -> Decimal:
+    """Fabric to book when washing shrinks it (CR-19).
+
+    Example: 950 yards needed and 5% shrinkage: book 950 / 0.95 = 1,000 yards.
+    """
+    return quantity / (1 - shrinkage_percent / 100)
+
+
+def knit_kg_per_dozen(
+    body_length: Decimal,
+    sleeve_length: Decimal,
+    length_allowance: Decimal,
+    half_chest: Decimal,
+    chest_allowance: Decimal,
+    gsm: Decimal,
+) -> Decimal:
+    """Knit fabric for 12 garments, in kg (CR-02). Lengths are in cm.
+
+    GSM is the weight of one square metre of fabric in grams.
+    10,000,000 changes square cm to square metres, and grams to kg.
+    """
+    length = body_length + sleeve_length + length_allowance
+    width = half_chest + chest_allowance
+    return length * width * 2 * gsm * PIECES_PER_DOZEN / 10_000_000
+
+
+def cm_per_piece_from_smv(
+    smv: Decimal, cost_per_minute: Decimal, efficiency_percent: Decimal
+) -> Decimal:
+    """Cut and Make cost of one garment (CR-06).
+
+    Example: 12 minutes at 0.05 with 60% efficiency is 12 x 0.05 / 0.60 = 1.00.
+    """
+    return smv * cost_per_minute / (efficiency_percent / 100)
+
+
 def additional_charge(percent: Decimal, order_value: Decimal) -> Decimal:
     """Extra charge taken as a percentage of the order value."""
     return order_value * percent / 100
@@ -64,4 +100,10 @@ def planned_result(
         "planned_cost": round_money(planned_cost),
         "planned_profit": round_money(profit),
         "is_loss": profit < 0,
+        "material_cost": round_money(material_cost),
+        "washing": round_money(washing),
+        "cm": round_money(cm),
+        "additional": round_money(additional),
+        "cost_per_piece": round_money(planned_cost / pieces),
+        "profit_per_piece": round_money(profit / pieces),
     }
